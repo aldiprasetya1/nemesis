@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const { CORS_ORIGIN } = require("./config");
-const { getBootstrapPayload, getOwnerPackages, getRegionPackages, getProvincePackages } = require("./dashboard-repository");
+const { getBootstrapPayload, getNewsItems, getOwnerPackages, getRegionPackages, getProvincePackages } = require("./dashboard-repository");
 
 function resolveCorsOrigin() {
   if (CORS_ORIGIN === "*") {
@@ -29,6 +29,10 @@ function createApp(db) {
 
   app.get("/api/bootstrap", (_req, res) => {
     res.json(getBootstrapPayload(db));
+  });
+
+  app.get("/api/news", (_req, res) => {
+    res.json(getNewsItems(db));
   });
 
   app.get("/api/regions/:regionKey/packages", (req, res) => {
