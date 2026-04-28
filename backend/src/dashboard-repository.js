@@ -810,8 +810,150 @@ function getOwnerPackages(db, requestQuery) {
   };
 }
 
+function getNewsItems(db) {
+  const items = [];
+  const now = new Date().toISOString();
+
+  const summary = getNationalSummary(db);
+  if (summary.total_packages > 0) {
+    items.push({
+      id: "national-summary",
+      category: "Ringkasan Nasional",
+      title: `${(summary.total_packages || 0).toLocaleString("id-ID")} Paket Pengadaan Teraudit Secara Nasional`,
+      body:
+        `Total pagu teraudit mencapai Rp ${formatWaste(summary.total_budget)}. ` +
+        `Dari jumlah tersebut, ${(summary.total_priority_packages || 0).toLocaleString("id-ID")} paket teridentifikasi sebagai prioritas audit ` +
+        `dengan potensi pemborosan sebesar Rp ${formatWaste(summary.total_potential_waste)}.`,
+      severity: "info",
+      timestamp: now,
+    });
+  }
+
+  const topWasteRegions = db
+    .prepare(`
+      SELECT
+        regions.display_name,
+        regions.province_name,
+        region_metrics.total_potential_waste,
+        region_metrics.total_packages,
+        region_metrics.total_priority_packages,
+        region_metrics.absurd_severity_packages,
+        region_metrics.high_severity_packages
+      FROM regions
+      INNER JOIN region_metrics ON region_metrics.region_key = regions.region_key
+      WHERE region_metrics.total_potential_waste > 0
+      ORDER BY region_metrics.total_potential_waste DESC
+      LIMIT 5
+    `)
+    .all();
+
+  for (const row of topWasteRegions) {
+    const severityNote = [];
+    if (row.absurd_severity_packages > 0) {
+      severityNote.push(`${row.absurd_severity_packages} absurd`);
+    }
+    if (row.high_severity_packages > 0) {
+      severityNote.push(`${row.high_severity_packages} high`);
+    }
+    const severityText = severityNote.length ? ` Termasuk ${severityNote.join(", ")} severity.` : "";
+
+    items.push({
+      id: `waste-region-${row.display_name}`,
+      category: "Potensi Pemborosan",
+      title: `Rp ${formatWaste(row.total_potential_waste)} Potensi Pemborosan di ${row.display_name}`,
+      body:
+        `Wilayah ${row.display_name}, ${row.province_name} memiliki ${row.total_packages.toLocaleString("id-ID")} paket pengadaan ` +
+        `dengan ${row.total_priority_packages.toLocaleString("id-ID")} paket prioritas audit.${severityText}`,
+      severity: row.absurd_severity_packages > 0 ? "absurd" : row.high_severity_packages > 0 ? "high" : "med",
+      timestamp: now,
+    });
+  }
+
+  const absurdPackages = db
+    .prepare(`
+      SELECT
+        packages.package_name,
+        packages.owner_name,
+        packages.owner_type,
+        packages.potential_waste,
+        packages.budget,
+        packages.reason,
+        packages.severity
+      FROM packages
+      WHERE packages.severity = 'absurd'
+      ORDER BY packages.potential_waste DESC
+      LIMIT 5
+    `)
+    .all();
+
+  for (const row of absurdPackages) {
+    items.push({
+      id: `absurd-${row.package_name.substring(0, 40)}`,
+      category: "Temuan Kritis",
+      title: `Severity Absurd: ${truncateText(row.package_name, 80)}`,
+      body:
+        `Paket milik ${row.owner_name} dengan pagu Rp ${formatWaste(row.budget)} ` +
+        `terdeteksi potensi pemborosan Rp ${formatWaste(row.potential_waste)}. ` +
+        `Alasan: ${truncateText(row.reason || "Tidak tersedia", 120)}`,
+      severity: "absurd",
+      timestamp: now,
+    });
+  }
+
+  const topOwners = db
+    .prepare(`
+      SELECT
+        owner_metrics.owner_name,
+        owner_metrics.owner_type,
+        owner_metrics.total_packages,
+        owner_metrics.total_priority_packages,
+        owner_metrics.total_potential_waste,
+        owner_metrics.total_budget,
+        owner_metrics.absurd_severity_packages,
+        owner_metrics.high_severity_packages
+      FROM owner_metrics
+      WHERE owner_metrics.total_potential_waste > 0
+      ORDER BY owner_metrics.total_potential_waste DESC
+      LIMIT 5
+    `)
+    .all();
+
+  for (const row of topOwners) {
+    items.push({
+      id: `owner-${row.owner_type}-${row.owner_name.substring(0, 30)}`,
+      category: "Laporan Instansi",
+      title: `${row.owner_name}: Rp ${formatWaste(row.total_potential_waste)} Potensi Pemborosan`,
+      body:
+        `${row.owner_name} memiliki ${row.total_packages.toLocaleString("id-ID")} paket pengadaan ` +
+        `dengan total pagu Rp ${formatWaste(row.total_budget)}. ` +
+        `${row.total_priority_packages.toLocaleString("id-ID")} paket teridentifikasi sebagai prioritas audit.`,
+      severity: row.absurd_severity_packages > 0 ? "absurd" : row.high_severity_packages > 0 ? "high" : "med",
+      timestamp: now,
+    });
+  }
+
+  return items;
+}
+
+function formatWaste(value) {
+  const amount = Number(value) || 0;
+  const abs = Math.abs(amount);
+  if (abs >= 1e12) return `${(amount / 1e12).toFixed(1)} Triliun`;
+  if (abs >= 1e9) return `${(amount / 1e9).toFixed(1)} Miliar`;
+  if (abs >= 1e6) return `${(amount / 1e6).toFixed(1)} Juta`;
+  if (abs >= 1e3) return `${(amount / 1e3).toFixed(0)} Ribu`;
+  return `${amount.toFixed(0)}`;
+}
+
+function truncateText(text, maxLength) {
+  if (!text) return "";
+  if (text.length <= maxLength) return text;
+  return text.substring(0, maxLength) + "...";
+}
+
 module.exports = {
   getBootstrapPayload,
+  getNewsItems,
   getOwnerPackages,
   getRegionPackages,
   getProvincePackages,

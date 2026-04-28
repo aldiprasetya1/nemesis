@@ -1356,9 +1356,64 @@
     openPackageDetail(sourceId);
   }
 
+  let newsLoaded = false;
+
+  function toggleNews() {
+    const overlay = document.getElementById("newsOverlay");
+    if (!overlay) return;
+    const isOpen = overlay.classList.toggle("open");
+    document.body.style.overflow = isOpen ? "hidden" : "";
+    if (isOpen && !newsLoaded) {
+      loadNews();
+    }
+  }
+
+  async function loadNews() {
+    const body = document.getElementById("newsBody");
+    if (!body) return;
+    body.innerHTML = '<div class="panel-msg">Memuat berita terbaru...</div>';
+    try {
+      const items = await fetchJson("/news");
+      newsLoaded = true;
+      if (!Array.isArray(items) || items.length === 0) {
+        body.innerHTML = '<div class="news-empty">Belum ada berita terbaru saat ini.</div>';
+        return;
+      }
+      body.innerHTML = items.map(renderNewsCard).join("");
+    } catch (error) {
+      body.innerHTML = `<div class="panel-msg error">Gagal memuat berita: ${escapeHtml(formatFetchError(error))}</div>`;
+    }
+  }
+
+  function renderNewsCard(item) {
+    const sevClass = item.severity === "absurd" ? "absurd" : item.severity === "high" ? "high" : item.severity === "med" ? "med" : "info";
+    return (
+      `<div class="news-card sev-${escapeAttr(sevClass)}">` +
+      `<span class="news-cat news-cat-${escapeAttr(sevClass)}">${escapeHtml(item.category)}</span>` +
+      `<div class="news-title">${escapeHtml(item.title)}</div>` +
+      `<div class="news-desc">${escapeHtml(item.body)}</div>` +
+      `<div class="news-time">${escapeHtml(formatNewsTimestamp(item.timestamp))}</div>` +
+      `</div>`
+    );
+  }
+
+  function formatNewsTimestamp(timestamp) {
+    try {
+      const date = new Date(timestamp);
+      return date.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (_error) {
+      return timestamp || "";
+    }
+  }
+
   function bindEvents() {
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
+        const newsOverlay = document.getElementById("newsOverlay");
+        if (newsOverlay && newsOverlay.classList.contains("open")) {
+          toggleNews();
+          return;
+        }
         closeRegionModal();
       }
     });
@@ -1368,6 +1423,15 @@
         closeRegionModal();
       }
     });
+
+    const newsOverlay = document.getElementById("newsOverlay");
+    if (newsOverlay) {
+      newsOverlay.addEventListener("click", (event) => {
+        if (event.target === newsOverlay) {
+          toggleNews();
+        }
+      });
+    }
   }
 
   async function bootstrap() {
@@ -1403,6 +1467,7 @@
     setSearch,
     setSort,
     setTab,
+    toggleNews,
   };
 
   bindEvents();

@@ -14,7 +14,7 @@
 <body>
 <div class="hdr">
 <div class="hdr-l"><div class="logo">AUD</div><div class="hdr-t"><h1>Audit Pengadaan per Kab/Kota</h1><span>Artifact hasil analyze &middot; LKPP / SiRUP &middot; Tahun Anggaran 2026</span></div></div>
-<div class="hdr-r"><div class="ll"><span class="ldot"></span> LIVE</div><div class="yr">TA 2026</div><button class="mobile-kpi-btn" onclick="document.getElementById('kpi').classList.toggle('open')">📊 KPI</button></div>
+<div class="hdr-r"><button class="news-btn" onclick="dashboardActions.toggleNews()">📰 Berita</button><div class="ll"><span class="ldot"></span> LIVE</div><div class="yr">TA 2026</div><button class="mobile-kpi-btn" onclick="document.getElementById('kpi').classList.toggle('open')">📊 KPI</button></div>
 </div>
 <div class="kpi-backdrop" onclick="document.getElementById('kpi').classList.remove('open')"></div>
 <div class="kpi" id="kpi"></div>
@@ -34,5 +34,16 @@
 </div>
 </div>
 <div class="modal-overlay" id="rupModal"><div class="modal"><div class="modal-top" id="modalTop"></div><div class="modal-body" id="modalBody"></div><div class="modal-footer">Map memakai agregasi penuh untuk paket multi-lokasi &middot; KPI nasional tidak menduplikasi paket multi-lokasi</div></div></div>
+<div class="news-overlay" id="newsOverlay">
+<div class="news-panel">
+<div class="news-header">
+<div><h2>Berita Terbaru</h2><span class="news-sub">Update pelaporan pemakaian uang pajak</span></div>
+<button class="modal-close" onclick="dashboardActions.toggleNews()">&#10005; Tutup</button>
+</div>
+<div class="news-body" id="newsBody">
+<div class="panel-msg">Memuat berita...</div>
+</div>
+</div>
+</div>
 </body>
 </html>
